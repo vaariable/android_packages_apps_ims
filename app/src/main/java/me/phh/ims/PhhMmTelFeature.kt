@@ -301,7 +301,12 @@ class PhhMmTelFeature(val slotId: Int) : PhhMmTelFeatureProtected(slotId) {
             val statusCode = map["statusCode"]?.toInt() ?: -1
             if (statusCode >= 400) {
                 val statusMessage = map["statusString"] ?: "Kikoo"
-                listener?.callSessionTerminated(ImsReasonInfo(ImsReasonInfo.CODE_NETWORK_REJECT, 0, statusMessage))
+                val reasonCode = when {
+                    statusCode == 486 -> ImsReasonInfo.CODE_SIP_BUSY
+                    statusCode in 400..599 -> ImsReasonInfo.CODE_LOCAL_CALL_CS_RETRY_REQUIRED
+                    else -> ImsReasonInfo.CODE_NETWORK_REJECT
+                }
+                listener?.callSessionTerminated(ImsReasonInfo(reasonCode, statusCode, statusMessage))
             } else {
                 listener?.callSessionTerminated(
                     ImsReasonInfo(
