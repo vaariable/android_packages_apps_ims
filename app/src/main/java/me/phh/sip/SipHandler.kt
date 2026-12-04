@@ -1039,7 +1039,7 @@ class SipHandler(val ctxt: Context) {
                     Proxy-Require: sec-agree
                     Allow: INVITE, ACK, CANCEL, BYE, UPDATE, REFER, NOTIFY, INFO, MESSAGE, PRACK, OPTIONS
                     Accept: application/reginfo+xml
-                    P-Access-Network-Info: 3GPP-E-UTRAN-FDD;utran-cell-id-3gpp=20810b8c49752501
+                    P-Access-Network-Info: ${buildPaniHeader()}
                     """.toSipHeadersMap()
             )
         if (!imsReady) {
@@ -1756,7 +1756,7 @@ a=sendrecv
                     Accept-Contact: *;+g.3gpp.icsi-ref="urn%3Aurn-7%3A3gpp-service.ims.icsi.mmtel"
                     P-Preferred-Service: urn:urn-7:3gpp-service.ims.icsi.mmtel
                     P-Access-Network-Info: ${buildPaniHeader()}
-                    Contact: $contactTel
+                    Contact: ${contact.replace(";expires=7200", "")}
                     """.toSipHeadersMap() + generateCallId() - "p-asserted-identity"
             // P-Preferred-Service: urn:urn-7:3gpp-service.ims.icsi.mmtel
             // Accept-Contact: *;+g.3gpp.icsi-ref="urn%3Aurn-7%3A3gpp-service.ims.icsi.mmtel"

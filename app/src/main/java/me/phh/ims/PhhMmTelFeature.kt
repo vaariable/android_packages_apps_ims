@@ -306,7 +306,12 @@ class PhhMmTelFeature(val slotId: Int) : PhhMmTelFeatureProtected(slotId) {
                     statusCode in 400..599 -> ImsReasonInfo.CODE_LOCAL_CALL_CS_RETRY_REQUIRED
                     else -> ImsReasonInfo.CODE_NETWORK_REJECT
                 }
-                listener?.callSessionTerminated(ImsReasonInfo(reasonCode, statusCode, statusMessage))
+                val info = ImsReasonInfo(reasonCode, statusCode, statusMessage)
+                if (byId == null && map["stale"] != "1") {
+                    listener?.callSessionInitiatedFailed(info)
+                } else {
+                    listener?.callSessionTerminated(info)
+                }
             } else {
                 listener?.callSessionTerminated(
                     ImsReasonInfo(
