@@ -7,6 +7,7 @@ import android.media.*
 import android.net.*
 import android.os.Handler
 import android.os.HandlerThread
+import android.telephony.CellInfo
 import android.telephony.CellInfoGsm
 import android.telephony.CellInfoLte
 import android.telephony.CellInfoNr
@@ -875,6 +876,36 @@ class SipHandler(val ctxt: Context) {
     }
 
     @SuppressLint("MissingPermission")
+    private fun buildPaniHeader(): String {
+        try {
+            val tm = ctxt.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            val lteCells = tm.allCellInfo?.filterIsInstance<CellInfoLte>().orEmpty()
+            val cell = lteCells.firstOrNull { it.isRegistered } ?: lteCells.firstOrNull()
+            if (cell != null) {
+                val id = cell.cellIdentity
+                val cellMcc = id.mccString
+                val cellMnc = id.mncString
+                if (!cellMcc.isNullOrEmpty() && !cellMnc.isNullOrEmpty() &&
+                    id.tac != CellInfo.UNAVAILABLE && id.ci != CellInfo.UNAVAILABLE
+                ) {
+                    val cellId3gpp = String.format(
+                        java.util.Locale.US,
+                        "%s%s%04x%07x",
+                        cellMcc,
+                        cellMnc,
+                        id.tac and 0xffff,
+                        id.ci and 0xfffffff
+                    )
+                    return "3GPP-E-UTRAN-FDD;utran-cell-id-3gpp=$cellId3gpp"
+                }
+            }
+        } catch (t: Throwable) {
+            Rlog.w(TAG, "Failed to query LTE cell for P-Access-Network-Info", t)
+        }
+        return "3GPP-E-UTRAN-FDD;utran-cell-id-3gpp=${mcc}${mnc}00000000001"
+    }
+
+    @SuppressLint("MissingPermission")
     fun register(_writer: OutputStream? = null) {
         val tm = ctxt.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
 
@@ -1008,7 +1039,7 @@ class SipHandler(val ctxt: Context) {
                     Proxy-Require: sec-agree
                     Allow: INVITE, ACK, CANCEL, BYE, UPDATE, REFER, NOTIFY, INFO, MESSAGE, PRACK, OPTIONS
                     Accept: application/reginfo+xml
-                    P-Access-Network-Info: 3GPP-E-UTRAN-FDD;utran-cell-id-3gpp=20810b8c49752501
+                    P-Access-Network-Info: ${buildPaniHeader()}
                     """.toSipHeadersMap()
             )
         if (!imsReady) {
@@ -1724,7 +1755,8 @@ a=sendrecv
                     Min-SE: 90
                     Accept-Contact: *;+g.3gpp.icsi-ref="urn%3Aurn-7%3A3gpp-service.ims.icsi.mmtel"
                     P-Preferred-Service: urn:urn-7:3gpp-service.ims.icsi.mmtel
-                    Contact: $contactTel
+                    P-Access-Network-Info: ${buildPaniHeader()}
+                    Contact: ${contact.replace(";expires=7200", "")}
                     """.toSipHeadersMap() + generateCallId() - "p-asserted-identity"
             // P-Preferred-Service: urn:urn-7:3gpp-service.ims.icsi.mmtel
             // Accept-Contact: *;+g.3gpp.icsi-ref="urn%3Aurn-7%3A3gpp-service.ims.icsi.mmtel"
